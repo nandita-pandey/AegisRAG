@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AegisRAG Incident Commander</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #172033;
+      --muted: #667085;
+      --line: #e3e8f1;
+      --blue: #375dfb;
+      --blue-soft: #eef2ff;
+      --green: #14804a;
+      --green-soft: #eaf8f0;
+      --amber: #a15c00;
+      --amber-soft: #fff5df;
+      --red: #c9364f;
+      --red-soft: #fff0f2;
+      --shadow: 0 16px 45px rgba(31, 45, 74, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background: var(--bg);
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .page { width: min(1080px, calc(100% - 32px)); margin: 0 auto; padding: 22px 0 52px; }
+
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 800; letter-spacing: -.02em; }
+    .shield {
+      width: 34px; height: 38px; display: grid; place-items: center;
+      color: white; background: var(--blue); font-weight: 900;
+      clip-path: polygon(50% 0, 92% 16%, 84% 72%, 50% 100%, 16% 72%, 8% 16%);
+    }
+    .brand small { display: block; margin-top: 1px; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .api-status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #d0d5dd; }
+    .dot.online { background: #25a667; box-shadow: 0 0 0 4px rgba(37,166,103,.1); }
+
+    .intro { margin: 48px 0 26px; text-align: center; }
+    .intro-label { color: var(--blue); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; }
+    h1 { margin: 9px 0 12px; font-size: clamp(32px, 5vw, 49px); line-height: 1.08; letter-spacing: -.045em; }
+    .intro p { max-width: 680px; margin: 0 auto; color: var(--muted); font-size: 16px; line-height: 1.6; }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+    .launcher { padding: 20px; }
+    .form-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+    label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    select { width: 100%; min-height: 46px; padding: 0 13px; color: var(--text); background: white; border: 1px solid #d7deea; border-radius: 10px; outline: none; }
+    select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(55,93,251,.1); }
+    .run {
+      min-height: 46px; padding: 0 22px; color: white; background: var(--blue);
+      border: 0; border-radius: 10px; font-weight: 800; transition: .18s;
+    }
+    .run:hover { background: #2949df; transform: translateY(-1px); }
+    .run:disabled { opacity: .55; cursor: wait; transform: none; }
+    .demo-note { display: flex; justify-content: space-between; gap: 12px; margin-top: 13px; color: var(--muted); font-size: 12px; }
+    .demo-note strong { color: var(--amber); }
+
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; }
+    .step { display: flex; align-items: center; gap: 10px; padding: 12px 14px; color: #8a94a7; background: #eef1f6; border-radius: 10px; font-size: 12px; font-weight: 700; }
+    .step-number { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #dce2ec; font-size: 11px; }
+    .step strong, .step small { display: block; }
+    .step strong { font-size: 11px; }
+    .step small { margin-top: 2px; font-size: 9px; font-weight: 600; opacity: .8; }
+    .step.active { color: var(--blue); background: var(--blue-soft); }
+    .step.active .step-number { color: white; background: var(--blue); }
+    .step.done { color: var(--green); background: var(--green-soft); }
+    .step.done .step-number { color: white; background: var(--green); }
+
+    .ready { padding: 40px 28px; text-align: center; }
+    .ready-icon { width: 56px; height: 56px; display: grid; place-items: center; margin: 0 auto 14px; color: var(--blue); background: var(--blue-soft); border-radius: 16px; font-size: 25px; }
+    .ready h2 { margin: 0 0 8px; font-size: 21px; }
+    .ready p { max-width: 610px; margin: 0 auto; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .scenario-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+    .fact { padding: 7px 10px; border-radius: 999px; color: #4d5c73; background: #f1f4f8; font-size: 11px; font-weight: 700; }
+    .data-preview { max-width: 820px; margin: 25px auto 0; padding-top: 21px; border-top: 1px solid var(--line); text-align: left; }
+    .data-preview-head { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+    .data-preview-head strong { display: block; font-size: 14px; }
+    .data-preview-head span { color: var(--muted); font-size: 11px; }
+    .preview-events { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .preview-event { display: grid; grid-template-columns: 48px 1fr; gap: 10px; align-items: center; padding: 10px; background: #f7f9fc; border: 1px solid #edf0f5; border-radius: 10px; }
+    .preview-time { color: var(--blue); font-size: 10px; font-weight: 850; }
+    .preview-event strong { display: block; font-size: 11px; }
+    .preview-event span { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .rag-preview { display: grid; grid-template-columns: auto 1fr; gap: 11px; align-items: center; margin-top: 10px; padding: 11px 12px; color: #344054; background: var(--blue-soft); border-radius: 10px; }
+    .rag-badge { padding: 6px 8px; color: white; background: var(--blue); border-radius: 7px; font-size: 9px; font-weight: 900; letter-spacing: .07em; }
+    .rag-preview strong { display: block; font-size: 11px; }
+    .rag-preview span { display: block; margin-top: 3px; color: #596985; font-size: 10px; line-height: 1.45; }
+
+    .result { display: none; gap: 14px; }
+    .result.visible { display: grid; }
+    .result-summary { padding: 20px 22px; }
+    .summary-head { display: flex; align-items: start; justify-content: space-between; gap: 18px; }
+    .severity { display: inline-flex; padding: 5px 8px; color: var(--red); background: var(--red-soft); border-radius: 7px; font-size: 11px; font-weight: 900; }
+    .healthy { color: var(--green); background: var(--green-soft); }
+    .result-summary h2 { margin: 10px 0 7px; font-size: 23px; letter-spacing: -.025em; }
+    .result-summary p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .confidence { flex: 0 0 auto; text-align: right; }
+    .confidence strong { display: block; color: var(--blue); font-size: 27px; }
+    .confidence span { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+
+    .content-grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: 14px; align-items: start; }
+    .section-card { overflow: hidden; }
+    .section-title { padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+    .section-title strong { display: block; font-size: 15px; }
+    .section-title span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .section-body { padding: 15px 18px 18px; }
+
+    .timeline { display: grid; }
+    .event { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 8px 0; }
+    .event:not(:last-child)::after { content: ""; position: absolute; left: 13px; top: 35px; bottom: -4px; width: 1px; background: #dfe5ee; }
+    .event-icon { z-index: 1; width: 27px; height: 27px; display: grid; place-items: center; color: #53657e; background: #edf1f6; border-radius: 8px; font-size: 11px; font-weight: 900; }
+    .event.alert .event-icon { color: var(--red); background: var(--red-soft); }
+    .event.analysis .event-icon { color: var(--green); background: var(--green-soft); }
+    .event strong { display: block; margin-top: 1px; font-size: 12px; }
+    .event span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+
+    .alert-box { margin-bottom: 15px; padding: 12px; border-radius: 10px; color: #7a4b05; background: var(--amber-soft); }
+    .alert-box strong { display: block; font-size: 12px; }
+    .alert-box span { display: block; margin-top: 4px; font-size: 11px; line-height: 1.45; }
+    .subheading { margin: 18px 0 9px; color: #344054; font-size: 11px; font-weight: 850; text-transform: uppercase; letter-spacing: .08em; }
+    .hypothesis { padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+    .hypothesis-top { display: flex; justify-content: space-between; gap: 12px; }
+    .hypothesis strong { font-size: 12px; line-height: 1.45; }
+    .score { color: var(--blue); font-size: 12px; font-weight: 900; white-space: nowrap; }
+    .hypothesis small { display: block; margin-top: 6px; color: var(--muted); }
+    .actions { display: grid; gap: 8px; }
+    .action { position: relative; padding-left: 20px; color: #475467; font-size: 12px; line-height: 1.5; }
+    .action::before { content: "✓"; position: absolute; left: 0; color: var(--green); font-weight: 900; }
+    .approval { display: flex; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid #f1d39a; border-radius: 10px; background: var(--amber-soft); }
+    .approval-icon { color: var(--amber); font-size: 18px; }
+    .approval strong { display: block; color: #784b08; font-size: 12px; }
+    .approval span { display: block; margin-top: 3px; color: #7c6644; font-size: 11px; line-height: 1.45; }
+
+    .evidence-card { padding: 18px; }
+    .evidence-card h3 { margin: 0 0 4px; font-size: 15px; }
+    .evidence-card > p { margin: 0 0 13px; color: var(--muted); font-size: 11px; }
+    .citation { border-top: 1px solid var(--line); }
+    .citation summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; }
+    .citation summary::-webkit-details-marker { display: none; }
+    .citation-id { flex: 0 0 auto; padding: 4px 6px; color: var(--blue); background: var(--blue-soft); border-radius: 6px; font-size: 10px; font-weight: 900; }
+    .citation-name { flex: 1; font-size: 12px; font-weight: 750; }
+    .citation-section { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 500; }
+    .chevron { color: #98a2b3; }
+    .quote { margin: 0 0 13px; padding: 12px; color: #475467; background: #f7f9fc; border-left: 3px solid var(--blue); border-radius: 0 8px 8px 0; font-size: 11px; line-height: 1.55; }
+
+    .technical { margin-top: 14px; background: transparent; border: 1px solid var(--line); border-radius: 12px; }
+    .technical summary { padding: 13px 15px; color: #475467; cursor: pointer; font-size: 12px; font-weight: 750; }
+    .technical-content { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 0 15px 15px; }
+    .technical-item { padding: 10px; background: white; border-radius: 8px; }
+    .technical-item span { display: block; color: var(--muted); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+    .technical-item code { display: block; margin-top: 5px; color: #344054; font-family: "SFMono-Regular", Consolas, monospace; font-size: 10px; overflow-wrap: anywhere; }
+    .persisted { color: var(--green) !important; }
+    .error { display: none; margin-top: 12px; padding: 11px 13px; color: var(--red); background: var(--red-soft); border-radius: 9px; font-size: 12px; }
+    .error.visible { display: block; }
+
+    @media (max-width: 760px) {
+      .form-row, .content-grid { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr; }
+      .demo-note { flex-direction: column; }
+      .summary-head { flex-direction: column; }
+      .confidence { text-align: left; }
+      .data-preview-head { align-items: start; flex-direction: column; gap: 3px; }
+      .preview-events { grid-template-columns: 1fr; }
+      .technical-content { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div class="brand"><div class="shield">A</div><div>AegisRAG<small>Incident Commander</small></div></div>
+      <div class="api-status"><span id="statusDot" class="dot"></span><span id="apiStatus">Connecting…</span></div>
+    </header>
+
+    <section class="intro">
+      <div class="intro-label">Guided incident demo</div>
+      <h1>See what failed, why it failed, and what to do next.</h1>
+      <p>AegisRAG turns deployment, metric, and log signals into an evidence-backed incident investigation with safe, human-approved remediation.</p>
+    </section>
+
+    <section class="card launcher">
+      <div class="form-row">
+        <div><label for="scenario">Choose a scenario</label><select id="scenario"><option>Loading scenarios…</option></select></div>
+        <button id="runButton" class="run">Run investigation</button>
+      </div>
+      <div class="demo-note"><span><strong>Demo data:</strong> deterministic synthetic telemetry</span><span>Tenant: <b id="tenantLabel">acme-payments</b></span></div>
+      <div id="error" class="error"></div>
+    </section>
+
+    <section class="steps" aria-label="How AegisRAG works">
+      <div id="stepEvents" class="step"><span class="step-number">1</span><span><strong>Replay telemetry</strong><small id="stepEventsDetail">Synthetic events</small></span></div>
+      <div id="stepAlert" class="step"><span class="step-number">2</span><span><strong>Detect incident</strong><small id="stepAlertDetail">Evaluate alert rule</small></span></div>
+      <div id="stepRetrieve" class="step"><span class="step-number">3</span><span><strong>Retrieve evidence</strong><small id="stepRetrieveDetail">Search runbooks</small></span></div>
+      <div id="stepVerify" class="step"><span class="step-number">4</span><span><strong>Verify response</strong><small>Citations + approval</small></span></div>
+    </section>
+
+    <section id="ready" class="card ready">
+      <div class="ready-icon">◎</div>
+      <h2 id="readyTitle">Preparing the demo</h2>
+      <p id="readyText">Loading scenario details from the local API.</p>
+      <div id="scenarioFacts" class="scenario-facts"></div>
+      <div class="data-preview">
+        <div class="data-preview-head">
+          <strong>Data this demo will replay</strong>
+          <span id="previewSource">Loading the selected scenario…</span>
+        </div>
+        <div id="previewEvents" class="preview-events" role="list"></div>
+        <div class="rag-preview">
+          <div class="rag-badge">RAG</div>
+          <div><strong>The telemetry becomes an investigation query</strong><span id="knowledgeSources">Aegis searches the connected operational knowledge and returns a cited diagnosis with safe next steps.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="result" class="result">
+      <article class="card result-summary">
+        <div class="summary-head">
+          <div><span id="severity" class="severity">SEV-1</span><h2 id="resultTitle">Incident detected</h2><p id="resultDescription"></p></div>
+          <div id="confidence" class="confidence"><strong>—</strong><span>confidence</span></div>
+        </div>
+      </article>
+
+      <div class="content-grid">
+        <article class="card section-card">
+          <div class="section-title"><strong>1. What happened</strong><span>The signals that led to the alert</span></div>
+          <div class="section-body"><div id="timeline" class="timeline"></div></div>
+        </article>
+
+        <article class="card section-card">
+          <div class="section-title"><strong>2. What Aegis found</strong><span>Evidence-backed diagnosis and recommended response</span></div>
+          <div class="section-body">
+            <div id="alertBox" class="alert-box"></div>
+            <div id="diagnosis"></div>
+          </div>
+        </article>
+      </div>
+
+      <article id="evidenceCard" class="card evidence-card">
+        <h3>3. Supporting evidence</h3>
+        <p>Open a source to see the exact text behind the diagnosis.</p>
+        <div id="citations"></div>
+      </article>
+    </section>
+
+    <details class="technical">
+      <summary>Technical details: data source, workflow, and SQLite persistence</summary>
+      <div class="technical-content">
+        <div class="technical-item"><span>Scenario source</span><code id="sourceUri">—</code></div>
+        <div class="technical-item"><span>Alert rule</span><code id="alertRule">—</code></div>
+        <div class="technical-item"><span>Agent workflow</span><code id="workflow">retrieve → grade → generate → verify</code></div>
+        <div class="technical-item"><span>SQLite persistence</span><code id="persistence">telemetry_events · incidents</code></div>
+      </div>
+    </details>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const tenant = "acme-payments";
+    let detail = null;
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>'"]/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
+      })[char]);
+    }
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        ...options,
+        headers: {"x-tenant-id": tenant, ...(options.headers || {})}
+      });
+      if (!response.ok) {
+        let message = `${response.status} ${response.statusText}`;
+        try { message = (await response.json()).detail || message; } catch (_) {}
+        throw new Error(message);
+      }
+      return response.json();
+    }
+
+    function showError(error) {
+      $("error").textContent = error.message || String(error);
+      $("error").classList.add("visible");
+    }
+
+    function clearError() { $("error").classList.remove("visible"); }
+
+    function formatValue(value) {
+      if (typeof value !== "number") return value;
+      if (Math.abs(value) < 1) return `${Math.round(value * 100)}%`;
+      return value.toLocaleString();
+    }
+
+    function setStep(id, state) { $(id).className = `step ${state || ""}`; }
+
+    function resetSteps() {
+      setStep("stepEvents", "");
+      setStep("stepAlert", "");
+      setStep("stepRetrieve", "");
+      setStep("stepVerify", "");
+    }
+
+    async function loadScenarios() {
+      try {
+        const scenarios = await api("/v1/scenarios");
+        $("statusDot").classList.add("online");
+        $("apiStatus").textContent = "Local API online";
+        const select = $("scenario");
+        select.innerHTML = "";
+        scenarios.forEach((scenario) => {
+          const option = document.createElement("option");
+          option.value = scenario.id;
+          option.textContent = scenario.name;
+          select.appendChild(option);
+        });
+        const primary = scenarios.find((scenario) => scenario.id === "payments-pool-exhaustion");
+        if (primary) select.value = primary.id;
+        await loadDetail();
+      } catch (error) {
+        $("apiStatus").textContent = "API unavailable";
+        showError(error);
+      }
+    }
+
+    async function loadDetail() {
+      try {
+        clearError();
+        detail = await api(`/v1/scenarios/${encodeURIComponent($("scenario").value)}`);
+        resetSteps();
+        $("result").classList.remove("visible");
+        $("ready").style.display = "block";
+        $("readyTitle").textContent = detail.name;
+        $("readyText").textContent = detail.description;
+        $("scenarioFacts").innerHTML = `<span class="fact">${detail.events.length} input events</span><span class="fact">${escapeHtml(humanAlertRule(detail.alert))}</span><span class="fact">${detail.expected.incident ? "Expected incident" : "Healthy control"}</span>`;
+        renderScenarioPreview(detail);
+        $("stepEventsDetail").textContent = `${detail.events.length} synthetic events`;
+        $("stepAlertDetail").textContent = humanAlertRule(detail.alert).replace("Alert when ", "");
+        $("stepRetrieveDetail").textContent = `${detail.knowledge.length} knowledge documents`;
+        $("sourceUri").textContent = detail.source_uri;
+        $("alertRule").textContent = `${detail.alert.metric} ${detail.alert.operator} ${detail.alert.threshold} for ${detail.alert.occurrences} samples`;
+        $("persistence").textContent = `${detail.persistence.database} · ${detail.persistence.telemetry_table} · ${detail.persistence.incident_table}`;
+      } catch (error) { showError(error); }
+    }
+
+    function humanAlertRule(alert) {
+      const metric = alert.metric === "http.server.503.rate" ? "503 error rate" : alert.metric.replaceAll(".", " ");
+      const operator = ({">": "above", ">=": "at or above", "<": "below", "<=": "at or below", "==": "equal to"})[alert.operator] || alert.operator;
+      const samples = `${alert.occurrences} consecutive ${alert.occurrences === 1 ? "sample" : "samples"}`;
+      return `Alert when ${metric} is ${operator} ${formatValue(alert.threshold)} for ${samples}`;
+    }
+
+    function eventIcon(kind) {
+      return ({deployment: "D", metric: "M", log: "L", trace: "T", "alert.triggered": "!", "analysis.completed": "✓"})[kind] || "•";
+    }
+
+    function humanEvent(entry) {
+      const message = entry.message;
+      if (entry.kind === "deployment") return ["Deployment", `Released ${message.split("=").slice(1).join("=")}`];
+      if (message.startsWith("db.pool.utilization=")) return ["Database pressure", `Connection pool reached ${formatValue(Number(message.split("=")[1]))}`];
+      if (message.startsWith("db.pool.wait.p99_ms=")) return ["Database slowdown", `Pool wait reached ${Number(message.split("=")[1]).toLocaleString()} ms`];
+      if (message.startsWith("http.server.503.rate=")) return ["Requests failing", `HTTP 503 rate reached ${formatValue(Number(message.split("=")[1]))}`];
+      if (entry.kind === "log") return ["Application error", message.split("=").slice(1).join("=")];
+      if (entry.kind === "alert.triggered") return ["Alert opened", "Two consecutive samples crossed the configured threshold"];
+      if (entry.kind === "analysis.completed") return ["Investigation complete", message];
+      return [entry.kind.replaceAll(".", " "), message];
+    }
+
+    function renderScenarioPreview(scenario) {
+      $("previewSource").textContent = `${scenario.events.length} deterministic events from ${scenario.source_uri}`;
+      $("previewEvents").innerHTML = scenario.events.map((event) => {
+        const [title, description] = humanEvent({
+          kind: event.type,
+          message: `${event.name}=${event.value}`
+        });
+        const time = event.at_seconds === 0 ? "Start" : `T+${event.at_seconds}s`;
+        return `<div class="preview-event" role="listitem"><div class="preview-time">${time}</div><div><strong>${escapeHtml(title)}</strong><span>${escapeHtml(description)}</span></div></div>`;
+      }).join("");
+      const sources = scenario.knowledge.map((path) => path.split("/").pop().replace(/\.md$/, "").replaceAll("-", " "));
+      $("knowledgeSources").textContent = `Aegis searches ${sources.join(" and ")} using hybrid retrieval, then generates and verifies a cited diagnosis.`;
+    }
+
+    function renderTimeline(entries) {
+      $("timeline").innerHTML = entries.map((entry) => {
+        const [title, description] = humanEvent(entry);
+        const special = entry.kind === "alert.triggered" ? "alert" : entry.kind === "analysis.completed" ? "analysis" : "";
+        return `<div class="event ${special}"><div class="event-icon">${eventIcon(entry.kind)}</div><div><strong>${escapeHtml(title)}</strong><span>${escapeHtml(description)}</span></div></div>`;
+      }).join("");
+    }
+
+    function renderIncident(result) {
+      const report = result.incident;
+      const top = report.hypotheses[0];
+      const primaryEvidence = report.citations.find((citation) => top?.evidence.includes(citation.id));
+      const plainExplanation = primaryEvidence?.quote.split(". ")[0] || top?.hypothesis || "A likely cause was identified.";
+      $("severity").className = "severity";
+      $("severity").textContent = report.severity;
+      $("resultTitle").textContent = primaryEvidence?.section || "Incident detected";
+      $("resultDescription").textContent = `${plainExplanation}. ${report.citations.length} evidence excerpts were retrieved and verified.`;
+      $("confidence").style.display = "block";
+      $("confidence").innerHTML = `<strong>${Math.round(report.confidence * 100)}%</strong><span>confidence</span>`;
+      $("alertBox").innerHTML = `<strong>Why an incident was opened</strong><span>${escapeHtml(humanAlertRule(detail.alert))}. The final samples crossed that boundary, so Aegis started an investigation.</span>`;
+      const actions = report.recommended_actions.map((action) => `<div class="action">${escapeHtml(action)}</div>`).join("");
+      $("diagnosis").innerHTML = `<div class="subheading">Most likely cause</div><div class="hypothesis"><div class="hypothesis-top"><strong>${escapeHtml(primaryEvidence?.section || top.hypothesis)}</strong><span class="score">${Math.round(top.confidence * 100)}%</span></div><small>${escapeHtml(plainExplanation)}. Supported by ${escapeHtml(top.evidence.join(", "))}</small></div><div class="subheading">What to do next</div><div class="actions">${actions}</div><div class="approval"><div class="approval-icon">◆</div><div><strong>Human approval required</strong><span>Aegis can recommend a rollback or data change, but it cannot execute a risky action on its own.</span></div></div>`;
+      $("evidenceCard").style.display = "block";
+      $("citations").innerHTML = report.citations.map((citation) => `<details class="citation"><summary><span class="citation-id">${escapeHtml(citation.id)}</span><span class="citation-name">${escapeHtml(citation.title)}<span class="citation-section">${escapeHtml(citation.section)}</span></span><span class="chevron">⌄</span></summary><div class="quote">${escapeHtml(citation.quote)}</div></details>`).join("");
+      $("workflow").textContent = report.workflow.nodes.join(" → ");
+      verifyPersistence(report.incident_id);
+    }
+
+    function renderHealthy(result) {
+      $("severity").className = "severity healthy";
+      $("severity").textContent = "Healthy";
+      $("resultTitle").textContent = "No incident was opened";
+      $("resultDescription").textContent = "The observed values stayed below the alert boundary, so the healthy deployment did not create a false alarm.";
+      $("confidence").style.display = "none";
+      $("alertBox").innerHTML = `<strong>Alert correctly suppressed</strong><span>${escapeHtml(humanAlertRule(detail.alert))}. The scenario never met this condition.</span>`;
+      $("diagnosis").innerHTML = '<div class="subheading">Outcome</div><div class="hypothesis"><strong>Normal post-deployment variation</strong><small>No investigation or remediation was required.</small></div>';
+      $("evidenceCard").style.display = "none";
+      $("workflow").textContent = "Not invoked: alert condition was false";
+    }
+
+    async function verifyPersistence(incidentId) {
+      try {
+        const stored = await api(`/v1/incidents/${encodeURIComponent(incidentId)}`);
+        $("persistence").textContent = `${stored.report.incident_id} reloaded from incidents table ✓`;
+        $("persistence").classList.add("persisted");
+      } catch (error) { showError(error); }
+    }
+
+    async function runScenario() {
+      if (!detail) return;
+      const button = $("runButton");
+      clearError();
+      button.disabled = true;
+      button.textContent = "Running…";
+      $("ready").style.display = "none";
+      $("result").classList.remove("visible");
+      setStep("stepEvents", "active");
+      setStep("stepAlert", "");
+      setStep("stepRetrieve", "");
+      setStep("stepVerify", "");
+      try {
+        const result = await api("/v1/scenarios/run", {
+          method: "POST",
+          headers: {"content-type": "application/json"},
+          body: JSON.stringify({scenario_id: detail.id})
+        });
+        setStep("stepEvents", "done");
+        setStep("stepAlert", "done");
+        setStep("stepRetrieve", result.incident ? "done" : "");
+        setStep("stepVerify", result.incident ? "done" : "");
+        renderTimeline(result.timeline);
+        if (result.incident) renderIncident(result); else renderHealthy(result);
+        $("result").classList.add("visible");
+      } catch (error) {
+        $("ready").style.display = "block";
+        showError(error);
+      } finally {
+        button.disabled = false;
+        button.textContent = "Run investigation";
+      }
+    }
+
+    $("scenario").addEventListener("change", loadDetail);
+    $("runButton").addEventListener("click", runScenario);
+    loadScenarios();
+  </script>
+</body>
+</html>
